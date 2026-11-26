@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
-// 图片与视频 URL 处理工具
 import type { MediaVariant } from '../types';
 
-// 白名单只留 [A-Za-z0-9_-]，清洗后为空视为缺失
 const SAFE_RE = /[^A-Za-z0-9_-]/g;
 
+// 清洗非法字符
 function sanitize(s: string | null | undefined): string {
   return s ? s.replace(SAFE_RE, '') : '';
 }
 
+// 缩略图 URL 转原图
 export function toOriginalImage(src: string): string {
   if (!src.startsWith('http://') && !src.startsWith('https://')) return src;
   let url: URL;
@@ -22,13 +22,14 @@ export function toOriginalImage(src: string): string {
   return url.toString();
 }
 
-// syndication 的 mp4 variant 无 bitrate，用 URL 路径里的 WxH 分辨率兜底比较
+// bitrate 缺失时按 URL 分辨率兜底
 function qualityScore(v: MediaVariant): number {
   if (typeof v.bitrate === 'number') return v.bitrate;
   const m = /\/(\d+)x(\d+)\//.exec(v.url);
   return m ? Number(m[1]) * Number(m[2]) : 0;
 }
 
+// 选最高画质 mp4
 export function pickBestMp4(variants: MediaVariant[]): MediaVariant | null {
   let best: MediaVariant | null = null;
   for (const v of variants) {
@@ -38,6 +39,7 @@ export function pickBestMp4(variants: MediaVariant[]): MediaVariant | null {
   return best;
 }
 
+// 取扩展名
 export function extFromUrl(url: string): string {
   let pathname = url;
   const hashIdx = pathname.indexOf('#');
@@ -57,6 +59,7 @@ export function extFromUrl(url: string): string {
   return 'bin';
 }
 
+// 生成安全文件名
 export function buildFilename(
   user: string | null,
   tweetId: string | null,

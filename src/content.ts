@@ -5,9 +5,10 @@ import { toOriginalImage, pickBestMp4, extFromUrl, buildFilename } from './lib/u
 import { showMenu, type MenuItem } from './lib/menu';
 import type { BgRequest, BgResponse, MediaBroadcast, MediaMap, MediaTarget, StatusRef } from './types';
 
-// poster 归一化 key -> GraphQL/DM 媒体信息，由 page.js 广播填充
+// poster 归一化 key -> 媒体缓存
 const cache: MediaMap = {};
 
+// 接收 page 层广播
 window.addEventListener('message', (e: MessageEvent) => {
   if (e.source !== window) return;
   const data = e.data as MediaBroadcast;
@@ -15,21 +16,22 @@ window.addEventListener('message', (e: MessageEvent) => {
   indexMedia(data.items, cache);
 });
 
+// 从 src 提取 media id
 function mediaIdFromSrc(src: string): string | null {
   const m = /pbs\.twimg\.com\/(?:media|amplify_video_thumb|ext_tw_video_thumb)\/([^/?#]+)/.exec(src);
   return m?.[1] ?? null;
 }
 
+// 请求 background 下载
 async function sendDownload(url: string, filename: string, x: number, y: number): Promise<void> {
   try {
     await chrome.runtime.sendMessage({ type: 'download', url, filename } satisfies BgRequest);
   } catch {
-    // 扩展刚重载、旧 content script 失联时给出可见反馈
     failMenu(x, y, '下载失败，刷新页面重试');
   }
 }
 
-// 解析顺序：poster 缓存 -> syndication 兜底 -> null
+// 解析顺序：缓存 -> syndication 兜底 -> null
 async function resolveVideoUrl(poster: string, status: StatusRef | null): Promise<string | null> {
   const best = cache[normalizePoster(poster)] && pickBestMp4(cache[normalizePoster(poster)].variants);
   if (best) return best.url;
@@ -38,21 +40,22 @@ async function resolveVideoUrl(poster: string, status: StatusRef | null): Promis
       const res = (await chrome.runtime.sendMessage({ type: 'resolveVideo', tweetId: status.id } satisfies BgRequest)) as BgResponse | undefined;
       if (res?.ok && res.url) return res.url;
     } catch {
-      // 扩展失联时落到 null 分支，由调用方给出反馈
+      // ignore
     }
   }
   return null;
 }
 
+// 写文本到剪贴板
 async function copyText(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    // 剪贴板不可用时静默
+    // ignore
   }
 }
 
-// Chrome ClipboardItem 写入只接受 image/png，jpg/webp 需经 canvas 转码
+// ClipboardItem 只收 PNG，需 canvas 转码
 async function toPngBlob(blob: Blob): Promise<Blob> {
   const bmp = await createImageBitmap(blob);
   const canvas = document.createElement('canvas');
@@ -65,6 +68,7 @@ async function toPngBlob(blob: Blob): Promise<Blob> {
   });
 }
 
+// 原图转 PNG 写入剪贴板
 async function copyImage(url: string, x: number, y: number): Promise<void> {
   try {
     const res = await fetch(url);
@@ -76,10 +80,12 @@ async function copyImage(url: string, x: number, y: number): Promise<void> {
   }
 }
 
+// 单条禁用提示菜单
 function failMenu(x: number, y: number, label: string): void {
   showMenu(x, y, [{ label, disabled: true, onClick: () => {} }]);
 }
 
+// 按媒体类型渲染菜单项
 function openMenu(x: number, y: number, mt: MediaTarget, el: HTMLElement): void {
   const status = findStatus(el);
 
@@ -127,7 +133,7 @@ function openMenu(x: number, y: number, mt: MediaTarget, el: HTMLElement): void 
   showMenu(x, y, items);
 }
 
-// capture 阶段先于 X 的 React 处理器；非媒体区域完全不接管，保留页面原有右键行为
+// capture 先于 X 的 React；非媒体不接管
 window.addEventListener(
   'contextmenu',
   (e: MouseEvent) => {

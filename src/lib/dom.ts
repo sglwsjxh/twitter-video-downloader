@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
 import type { MediaTarget, StatusRef } from '../types';
 
+// video 元素取 poster
 function classifyVideo(video: Element): MediaTarget | null {
   const poster = video.getAttribute('poster');
   return poster ? { kind: 'video', poster } : null;
 }
 
+// 按 src 路径分档，thumb 封面归 video
 function classifyImg(img: Element): MediaTarget | null {
   const src = (img as HTMLImageElement).src;
   if (src.includes('pbs.twimg.com/media/')) return { kind: 'photo', src };
@@ -15,8 +17,7 @@ function classifyImg(img: Element): MediaTarget | null {
   return null;
 }
 
-// 坐标版：X 在媒体上盖全屏 button 遮罩，事件 target 与媒体是兄弟节点，
-// elementsFromPoint 返回光标下层叠的全部元素，能捞到底下的 video/img
+// 子树内按坐标过滤媒体
 function mediaInSubtree(root: Element, x: number, y: number): MediaTarget | null {
   for (const m of root.querySelectorAll('video, img')) {
     const r = m.getBoundingClientRect();
@@ -27,9 +28,10 @@ function mediaInSubtree(root: Element, x: number, y: number): MediaTarget | null
   return null;
 }
 
+// 按右键坐标定位媒体：X 给 img 设 pointer-events:none、video 上有遮罩 button，
+// 故先层叠扫描，再从容器子树按坐标回退查找
 export function findMediaTargetAt(x: number, y: number, doc: Document): MediaTarget | null {
   const stack = doc.elementsFromPoint(x, y);
-  // 第一轮：层叠元素本身就是媒体（video 场景）
   for (const el of stack) {
     if (el.tagName === 'VIDEO') {
       const t = classifyVideo(el);
@@ -39,8 +41,6 @@ export function findMediaTargetAt(x: number, y: number, doc: Document): MediaTar
       if (t) return t;
     }
   }
-  // 第二轮：X 给推文 img 设 pointer-events:none，img 不在层叠列表，
-  // 从包裹它的 a/div 子树里捞，且只认 boundingRect 覆盖右键坐标的那个
   for (const el of stack) {
     const t = mediaInSubtree(el, x, y);
     if (t) return t;
@@ -48,8 +48,8 @@ export function findMediaTargetAt(x: number, y: number, doc: Document): MediaTar
   return null;
 }
 
+// 按事件目标定位媒体
 export function findMediaTarget(target: EventTarget | null): MediaTarget | null {
-  // 不依赖全局 Element，跨 realm 的元素（jsdom、iframe）也能识别
   const el = target && typeof (target as Element).closest === 'function' ? (target as Element) : null;
   if (!el) return null;
 
@@ -65,6 +65,7 @@ export function findMediaTarget(target: EventTarget | null): MediaTarget | null 
 
 const STATUS_HREF_RE = /^\/([^/]+)\/status\/(\d+)/;
 
+// 向上找最近的 status 链接
 export function findStatus(el: Element | null): StatusRef | null {
   const body = el?.ownerDocument.body ?? null;
   for (let cur = el; cur && cur !== body; cur = cur.parentElement) {

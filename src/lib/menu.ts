@@ -39,31 +39,36 @@ const MENU_STYLE = `
 
 let host: HTMLDivElement | null = null;
 
+// 点击外部关闭
 function onPointerDown(e: PointerEvent): void {
   if (host && !host.contains(e.target as Node)) hideMenu();
 }
 
+// ESC 关闭
 function onKeyDown(e: KeyboardEvent): void {
   if (e.key === 'Escape') hideMenu();
 }
 
+// 滚动关闭
 function onScroll(): void {
   hideMenu();
 }
 
+// 绑定全局关闭监听，scroll 不冒泡需 capture
 function bindGlobal(): void {
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('keydown', onKeyDown, true);
   document.addEventListener('scroll', onScroll, true);
 }
 
+// 解绑全局关闭监听
 function unbindGlobal(): void {
   document.removeEventListener('pointerdown', onPointerDown, true);
   document.removeEventListener('keydown', onKeyDown, true);
   document.removeEventListener('scroll', onScroll, true);
 }
 
-// scroll 不冒泡，capture 阶段才能收到页面任意滚动
+// 菜单位置收进视口
 function clampToViewport(x: number, y: number): { left: number; top: number } {
   const menuW = host?.offsetWidth ?? 0;
   const menuH = host?.offsetHeight ?? 0;
@@ -74,6 +79,7 @@ function clampToViewport(x: number, y: number): { left: number; top: number } {
   return { left, top };
 }
 
+// 渲染菜单项
 function renderItems(items: MenuItem[]): void {
   const shadow = host!.shadowRoot!;
   for (const item of items) {
@@ -83,7 +89,6 @@ function renderItems(items: MenuItem[]): void {
     el.textContent = item.label;
     if (item.disabled) {
       el.classList.add('xmd-disabled');
-      // 吞掉点击：不触发 onClick 也不让菜单关闭
       el.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -98,6 +103,7 @@ function renderItems(items: MenuItem[]): void {
   }
 }
 
+// 显示浮动菜单
 export function showMenu(x: number, y: number, items: MenuItem[]): void {
   hideMenu();
   host = document.createElement('div');
@@ -116,6 +122,7 @@ export function showMenu(x: number, y: number, items: MenuItem[]): void {
   bindGlobal();
 }
 
+// 隐藏菜单
 export function hideMenu(): void {
   unbindGlobal();
   if (host) {

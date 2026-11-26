@@ -2,15 +2,17 @@
 import { collectMedia } from './lib/extract';
 import type { MediaBroadcast, MediaInfo } from './types';
 
-// 只处理 GraphQL 与 DM 接口，其余响应不解析
+// 只解析 GraphQL 与 DM 接口
 const INTEREST = /\/i\/api\/(graphql|1\.1\/dm)/;
 
+// 广播媒体信息到 content 层
 function broadcast(items: MediaInfo[]): void {
   if (items.length === 0) return;
   const payload: MediaBroadcast = { source: 'xmd', kind: 'media', items };
   window.postMessage(payload, location.origin);
 }
 
+// 包装 fetch 捕获媒体响应，异常不影响页面请求
 const origFetch = window.fetch;
 window.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const p = origFetch.call(this, input, init);
@@ -27,17 +29,17 @@ window.fetch = function (input: RequestInfo | URL, init?: RequestInit): Promise<
       }).catch(() => {});
     }
   } catch {
-    // hook 自身异常绝不影响页面请求
+    // ignore
   }
   return p;
 };
 
-// 首屏数据可能在 SSR 注入的 state 里而非 fetch 响应
+// 首屏数据可能在 SSR state 里
 document.addEventListener('DOMContentLoaded', () => {
   try {
     const state = (window as unknown as { __INITIAL_STATE__?: unknown }).__INITIAL_STATE__;
     if (state) broadcast(collectMedia(state));
   } catch {
-    // 结构变化时静默跳过
+    // ignore
   }
 });

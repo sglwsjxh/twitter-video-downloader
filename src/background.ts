@@ -2,7 +2,7 @@
 import { pickBestMp4 } from './lib/url';
 import type { BgRequest, BgResponse, MediaVariant } from './types';
 
-// syndication 的 variants 用 type/src，GraphQL 用 content_type/url，统一到 MediaVariant
+// syndication 用 type/src，GraphQL 用 content_type/url
 interface RawVariant {
   type?: string;
   content_type?: string;
@@ -15,11 +15,12 @@ interface SyndicationTweet {
   video?: { variants?: RawVariant[] };
 }
 
-// token 算法来自 X 嵌入推文的前端逻辑
+// syndication token 算法
 function tokenFor(id: string): string {
   return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
 }
 
+// 调用浏览器下载
 async function handleDownload(url: string, filename: string): Promise<BgResponse> {
   try {
     await chrome.downloads.download({ url, filename, conflictAction: 'uniquify' });
@@ -29,6 +30,7 @@ async function handleDownload(url: string, filename: string): Promise<BgResponse
   }
 }
 
+// syndication 解析最高码率 mp4
 async function resolveVideo(tweetId: string): Promise<BgResponse> {
   try {
     const endpoint = `https://cdn.syndication.twimg.com/tweet-result?id=${tweetId}&lang=en&token=${tokenFor(tweetId)}`;

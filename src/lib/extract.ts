@@ -5,17 +5,19 @@ const MAX_DEPTH = 12;
 
 const MEDIA_TYPES = new Set(['photo', 'video', 'animated_gif']);
 
+// 归一化 poster 为缓存键
 export function normalizePoster(url: string): string {
   return url.split(/[?#]/)[0].replace(/\.(jpe?g|png|webp)$/i, '');
 }
 
+// 递归收集媒体节点
 export function collectMedia(json: unknown): MediaInfo[] {
   const seen = new WeakSet<object>();
   const map = new Map<string, MediaInfo>();
 
   function walk(node: unknown, depth: number): void {
     if (depth > MAX_DEPTH || node === null || typeof node !== 'object') return;
-    if (seen.has(node)) return; // 循环引用保护
+    if (seen.has(node)) return;
     seen.add(node);
     const obj = node as Record<string, unknown>;
     const info = toMediaInfo(obj);
@@ -29,6 +31,7 @@ export function collectMedia(json: unknown): MediaInfo[] {
   return [...map.values()];
 }
 
+// 写入缓存 map
 export function indexMedia(items: MediaInfo[], map: MediaMap): MediaMap {
   for (const item of items) {
     map[normalizePoster(item.poster)] = item;
@@ -36,6 +39,7 @@ export function indexMedia(items: MediaInfo[], map: MediaMap): MediaMap {
   return map;
 }
 
+// 校验并转换媒体节点
 function toMediaInfo(obj: Record<string, unknown>): MediaInfo | null {
   const poster = obj.media_url_https;
   const type = obj.type;
@@ -48,6 +52,7 @@ function toMediaInfo(obj: Record<string, unknown>): MediaInfo | null {
   };
 }
 
+// 提取 variants
 function extractVariants(videoInfo: unknown): MediaVariant[] {
   if (videoInfo === null || typeof videoInfo !== 'object') return [];
   const variants = (videoInfo as Record<string, unknown>).variants;

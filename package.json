@@ -1,6 +1,6 @@
 {
   "name": "x-media-downloader",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "A browser extension that lets you right-click to download images and videos from X.",
   "scripts": {
     "test": "vitest run",

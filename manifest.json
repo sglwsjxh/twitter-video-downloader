@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "X 媒体下载",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "description": "A browser extension that lets you right-click to download images and videos from X",
   "permissions": ["downloads"],
   "host_permissions": ["https://cdn.syndication.twimg.com/*"],
