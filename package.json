@@ -1,0 +1,20 @@
+{
+  "name": "x-media-downloader",
+  "version": "1.0.0",
+  "description": "右键直接下载 X 的图片与视频的浏览器扩展",
+  "scripts": {
+    "test": "vitest run",
+    "build": "node build.mjs",
+    "test:e2e": "node test/e2e.mjs"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/chrome": "^0.3.8",
+    "@types/jsdom": "^30.0.0",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
