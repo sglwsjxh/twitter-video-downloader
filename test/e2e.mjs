@@ -24,6 +24,7 @@ const context = await chromium.launchPersistentContext(PROFILE, {
 let [sw] = context.serviceWorkers();
 if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 }).catch(() => null);
 check('service worker 启动', !!sw, sw?.url() ?? 'NONE');
+await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://x.com' });
 
 // Playwright 会重写下载条目的 filename/name，无法断言原始请求文件名
 // 在 SW 侧包一层记录 download 入参，验证扩展传参正确性
@@ -80,7 +81,7 @@ async function menuItems(page) {
   await page.click('img', { button: 'right' });
   const items = await menuItems(page);
   check('photo 右键弹出自绘菜单', items.length > 0, items.join(' | '));
-  check('菜单含下载图片与复制图片链接', items.includes('下载图片') && items.includes('复制图片链接'));
+  check('菜单三项且复制图片居中', items.join('|') === '下载图片|复制图片|复制图片链接', items.join('|'));
   const before = await downloadSnapshot();
   await page.getByRole('menuitem', { name: '下载图片' }).click();
   const dl = await waitForNewDownload(before);
@@ -88,6 +89,22 @@ async function menuItems(page) {
   const dlLog = await sw.evaluate(() => self.__xmdDlLog);
   check('图片请求文件名正确', dlLog.some((e) => e.filename === 'x_ATLHawks_1888061852606742755.jpg'), JSON.stringify(dlLog));
   check('图片文件真实落盘且 >100KB', !!dl && existsSync(dl.filename) && dl.totalBytes > 100_000, dl?.filename);
+
+  // 复制图片：二次右键点复制，读回剪贴板断言 PNG 尺寸
+  await page.click('img', { button: 'right' });
+  await page.getByRole('menuitem', { name: '复制图片', exact: true }).click();
+  await page.waitForTimeout(2000);
+  const clip = await page.evaluate(async () => {
+    for (const item of await navigator.clipboard.read()) {
+      if (item.types.includes('image/png')) {
+        const blob = await item.getType('image/png');
+        const bmp = await createImageBitmap(blob);
+        return { bytes: blob.size, w: bmp.width, h: bmp.height };
+      }
+    }
+    return null;
+  });
+  check('复制图片写入剪贴板 PNG', !!clip && clip.bytes > 10_000 && clip.w > 0 && clip.h > 0, JSON.stringify(clip));
   await page.close();
 }
 

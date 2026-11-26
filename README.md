@@ -21,7 +21,7 @@ npm run build
 
 Then open `chrome://extensions`, enable Developer mode, click "Load unpacked" and select the `dist/` folder. Browse x.com, right-click any tweet photo or video:
 
-- photo → "下载图片" saves the `name=orig` original, "复制图片链接" copies its direct URL
+- photo → "下载图片" saves the `name=orig` original, "复制图片" puts the image on the clipboard as PNG, "复制图片链接" copies its direct URL
 - video → "下载视频" saves the highest-bitrate MP4 (usually 1280x720), "复制视频链接" copies the direct MP4 URL
 
 Files land in your browser Downloads folder named `x_<user>_<tweetId>.<ext>`.

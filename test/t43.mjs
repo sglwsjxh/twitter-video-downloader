@@ -22,6 +22,7 @@ const context = await chromium.launchPersistentContext(PROFILE, {
 });
 let [sw] = context.serviceWorkers();
 if (!sw) sw = await context.waitForEvent('serviceworker', { timeout: 15000 }).catch(() => null);
+await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://x.com' });
 
 async function downloadSnapshot() {
   const items = await sw.evaluate(() => chrome.downloads.search({}));
@@ -83,6 +84,7 @@ async function menuItems(page) {
   await page.screenshot({ path: `${SHOTS}/real-photo-menu.png` });
   const items = await menuItems(page);
   check('真实图片页右键弹菜单', items.includes('下载图片'), items.join(' | '));
+  check('真实图片菜单含复制图片', items.includes('复制图片'), items.join(' | '));
   if (items.includes('下载图片')) {
     const before = await downloadSnapshot();
     await page.getByRole('menuitem', { name: '下载图片' }).click();
@@ -91,6 +93,36 @@ async function menuItems(page) {
       dl && JSON.stringify({ state: dl.state, bytes: dl.totalBytes, file: dl.filename }));
   } else {
     check('真实页图片下载落盘', false, `菜单项异常: ${items.join(' | ')}`);
+  }
+
+  // 真实页复制图片到剪贴板（独立页面，避免首次交互后登录遮罩把主内容 inert）
+  {
+    const p2 = await context.newPage();
+    await p2.goto('https://x.com/ATLHawks/status/1888061852606742755', { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await p2.waitForSelector('img[src*="pbs.twimg.com/media/"]', { timeout: 30000 });
+    await p2.waitForTimeout(3000);
+    const b2 = await p2.locator('img[src*="pbs.twimg.com/media/"]').first().boundingBox();
+    await p2.mouse.click(b2.x + b2.width / 2, b2.y + b2.height / 2, { button: 'right' });
+    await p2.waitForTimeout(800);
+    const copyItem = p2.getByRole('menuitem', { name: '复制图片', exact: true });
+    if (await copyItem.isVisible().catch(() => false)) {
+      await copyItem.click();
+      await p2.waitForTimeout(2000);
+      const clip = await p2.evaluate(async () => {
+        for (const item of await navigator.clipboard.read()) {
+          if (item.types.includes('image/png')) {
+            const blob = await item.getType('image/png');
+            const bmp = await createImageBitmap(blob);
+            return { bytes: blob.size, w: bmp.width, h: bmp.height };
+          }
+        }
+        return null;
+      });
+      check('真实页复制图片写入剪贴板 PNG', !!clip && clip.bytes > 10_000 && clip.w > 0 && clip.h > 0, JSON.stringify(clip));
+    } else {
+      check('真实页复制图片写入剪贴板 PNG', false, '复制图片菜单项不可见');
+    }
+    await p2.close();
   }
   await page.close();
 }

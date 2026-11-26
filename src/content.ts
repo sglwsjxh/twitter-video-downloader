@@ -51,6 +51,30 @@ async function copyText(text: string): Promise<void> {
   }
 }
 
+// Chrome ClipboardItem 写入只接受 image/png，jpg/webp 需经 canvas 转码
+async function toPngBlob(blob: Blob): Promise<Blob> {
+  const bmp = await createImageBitmap(blob);
+  const canvas = document.createElement('canvas');
+  canvas.width = bmp.width;
+  canvas.height = bmp.height;
+  canvas.getContext('2d')!.drawImage(bmp, 0, 0);
+  bmp.close();
+  return new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('toBlob returned null'))), 'image/png');
+  });
+}
+
+async function copyImage(url: string, x: number, y: number): Promise<void> {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`http ${res.status}`);
+    const png = await toPngBlob(await res.blob());
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+  } catch {
+    failMenu(x, y, '复制图片失败');
+  }
+}
+
 function failMenu(x: number, y: number, label: string): void {
   showMenu(x, y, [{ label, disabled: true, onClick: () => {} }]);
 }
@@ -63,6 +87,7 @@ function openMenu(x: number, y: number, mt: MediaTarget, el: HTMLElement): void 
     const filename = buildFilename(status?.user ?? null, status?.id ?? null, mediaIdFromSrc(mt.src), extFromUrl(url));
     showMenu(x, y, [
       { label: '下载图片', onClick: () => void sendDownload(url, filename, x, y) },
+      { label: '复制图片', onClick: () => void copyImage(url, x, y) },
       { label: '复制图片链接', onClick: () => void copyText(url) },
     ]);
     return;
