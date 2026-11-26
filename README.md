@@ -7,10 +7,10 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f" alt="MIT License" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-blue" alt="AGPL-3.0 License" /></a>
 </p>
 
-A Manifest V3 browser extension that adds a download entry to the right-click menu on images and videos in X (x.com / twitter.com). X's own context menu only offers "Copy link"; this extension intercepts the right-click on media and downloads the original image or the highest-quality MP4 directly through the browser's download manager. No popup, no server, no third-party service beyond X's own public media endpoints.
+A browser extension that lets you right-click to download images and videos from X. X's own context menu on media only copies a link; this extension intercepts the right-click on tweet photos and videos and saves the original image or the highest-quality MP4 through the browser download manager. No popup, no server, no third-party service beyond X's own public media endpoints
 
 ## Quick start
 
@@ -19,43 +19,43 @@ npm install
 npm run build
 ```
 
-Then open `chrome://extensions`, enable Developer mode, click "Load unpacked" and select the `dist/` folder. Browse x.com, right-click any tweet photo or video:
+Open `chrome://extensions`, enable Developer mode, click Load unpacked and select the `dist/` folder. Right-click any tweet photo or video on x.com:
 
-- photo → "下载图片" saves the `name=orig` original, "复制图片" puts the image on the clipboard as PNG, "复制图片链接" copies its direct URL
-- video → "下载视频" saves the highest-bitrate MP4 (usually 1280x720), "复制视频链接" copies the direct MP4 URL
+- photo → 下载图片 saves the `name=orig` original, 复制图片 copies the image to the clipboard as PNG, 复制图片链接 copies the direct URL
+- video → 下载视频 saves the highest-bitrate MP4, usually 1280x720, 复制视频链接 copies the direct MP4 URL
 
-Files land in your browser Downloads folder named `x_<user>_<tweetId>.<ext>`.
+Downloaded files are saved to the browser Downloads folder as `x_<user>_<tweetId>.<ext>`
 
 ## How it works
 
-Three layers, all defined in `manifest.json`:
+Three layers, all declared in `manifest.json`:
 
-- `src/page.ts` (MAIN world, document_start) — wraps `window.fetch`, parses GraphQL and DM API responses, recursively collects every node carrying `media_url_https` plus `video_info.variants`, and broadcasts them to the content script via `window.postMessage`. Also re-scans `window.__INITIAL_STATE__` on `DOMContentLoaded` for first-paint data
-- `src/content.ts` (ISOLATED world, document_start) — listens for `contextmenu` in the capture phase, before X's React handlers. When the target is media it cancels X's menu and renders its own floating menu in a shadow DOM. Non-media right-clicks are never touched
-- `src/background.ts` (service worker) — calls `chrome.downloads.download`, and resolves video URLs through X's public `cdn.syndication.twimg.com/tweet-result` endpoint when the in-page cache misses
+- `src/page.ts`, MAIN world, document_start — wraps `window.fetch`, parses GraphQL and DM API responses, recursively collects every node carrying `media_url_https` and `video_info.variants`, and broadcasts them to the content script via `window.postMessage`; re-scans `window.__INITIAL_STATE__` on `DOMContentLoaded` for first-paint data
+- `src/content.ts`, ISOLATED world, document_start — listens for `contextmenu` in the capture phase, before X's React handlers; when the target is media it cancels X's menu and renders its own floating menu in a shadow DOM, non-media right-clicks are never touched
+- `src/background.ts`, service worker — calls `chrome.downloads.download`, and resolves video URLs through X's public `cdn.syndication.twimg.com/tweet-result` endpoint when the in-page cache misses
 
-Media detection is element- and URL-based, not container-based: X does not render `data-testid="videoPlayer"` or `article[data-testid="tweet"]` for logged-out visitors, so the extension keys off `<video>` elements, `<img>` `src` paths (`pbs.twimg.com/media/` for photos, `*_video_thumb/` for video covers), and the nearest `/user/status/id` link
+Media detection is element- and URL-based rather than container-based. X does not render `data-testid="videoPlayer"` or `article[data-testid="tweet"]` for logged-out visitors, so detection keys off `<video>` elements, `<img>` `src` paths where `pbs.twimg.com/media/` is a photo and `*_video_thumb/` is a video cover treated as video, and the nearest `/user/status/id` link. X overlays a full-size button on videos and sets `pointer-events: none` on tweet images, therefore detection uses `elementsFromPoint` stack scanning with a subtree fallback filtered by click coordinates
 
 ## Tests
 
 ```bash
-npm test        # vitest unit tests (50 cases over the four lib modules)
-npm run test:e2e  # Playwright end-to-end: right-click fixtures, real downloads asserted via chrome.downloads.search
+npm test          # vitest, 55 cases over the four lib modules
+npm run test:e2e  # Playwright end-to-end: right-click fixtures, downloads asserted via chrome.downloads.search
 ```
 
-The E2E suite loads the unpacked `dist/` into Playwright's Chromium, serves `test/fixture/*.html` under `https://x.com/*` via request interception, and asserts real bytes on disk: a 140 KB original photo and a 3.8 MB 1280x720 MP4 downloaded through the syndication fallback path
+The E2E suite loads the unpacked `dist/` into Playwright Chromium, serves `test/fixture/*.html` under `https://x.com/*` via request interception, and verifies real bytes on disk: a 140 KB original photo and a 3.8 MB 1280x720 MP4 resolved through the syndication fallback, plus a PNG clipboard round-trip read back at 1254x1118. `test/t43.mjs` repeats the same checks against real x.com pages without login
 
 ## Requirements
 
-- Chrome / Edge 111+ (for `world: "MAIN"` in static content scripts), Chromium 137+ works too since the extension is unpacked, not sideloaded
-- Permissions: `downloads` plus host access to `cdn.syndication.twimg.com` only
+- Chrome or Edge 111+, required for `world: "MAIN"` in static content scripts; Chromium 137+ also works since the extension is loaded unpacked
+- Permissions: `downloads` and host access to `cdn.syndication.twimg.com` only
 
 ## Known limitations
 
-- Videos served as HLS-only without any MP4 variant are reported as unresolvable; the extension does not remux `.m3u8` segments
-- Media inside quoted tweets may fail when the nearest status link cannot be attributed; the poster cache path still works when the media was seen in an API response
-- Direct-message videos depend entirely on the fetch hook cache; if the DM response shape changes, those downloads miss
-- X frontend refactors can break selectors; the detection layer is deliberately tolerant (path-based, container-optional) to slow that down
+- Videos served as HLS without any MP4 variant are reported as unresolvable; `.m3u8` segment remuxing is not implemented
+- Media inside quoted tweets may fail when the nearest status link cannot be attributed; the poster cache path still works when the media appeared in an API response
+- Direct-message videos depend entirely on the fetch hook cache; a change to the DM response shape breaks those downloads
+- X frontend refactors can break selectors; detection is path-based and container-optional to tolerate typical refactors
 
 ## Layout
 
@@ -63,9 +63,9 @@ The E2E suite loads the unpacked `dist/` into Playwright's Chromium, serves `tes
 src/
   page.ts  content.ts  background.ts  types.ts
   lib/
-    extract.ts   # recursive media collector + poster normalization
-    dom.ts       # right-click target and status attribution
-    url.ts       # orig conversion, best-mp4 picking, safe filenames
+    extract.ts   # recursive media collector and poster normalization
+    dom.ts       # right-click media detection and tweet attribution
+    url.ts       # orig conversion, best-mp4 selection, safe filenames
     menu.ts      # shadow-DOM floating menu
 test/
   *.test.ts      # vitest units
@@ -77,4 +77,4 @@ manifest.json  build.mjs  tsconfig.json
 
 ## License
 
-[MIT](LICENSE)
+[AGPL-3.0](LICENSE)

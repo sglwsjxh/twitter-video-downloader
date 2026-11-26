@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
 import { describe, it, expect } from 'vitest';
 import { toOriginalImage, pickBestMp4, extFromUrl, buildFilename } from '../src/lib/url';
 import type { MediaVariant } from '../src/types';

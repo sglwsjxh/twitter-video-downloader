@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
 // 图片与视频 URL 处理工具
 import type { MediaVariant } from '../types';
 

@@ -1,7 +1,7 @@
 {
   "name": "x-media-downloader",
   "version": "1.0.0",
-  "description": "右键直接下载 X 的图片与视频的浏览器扩展",
+  "description": "A browser extension that lets you right-click to download images and videos from X.",
   "scripts": {
     "test": "vitest run",
     "build": "node build.mjs",
@@ -16,5 +16,6 @@
     "playwright": "^1.65.1",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "license": "AGPL-3.0-only"
 }

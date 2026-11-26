@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "X 媒体下载",
   "version": "1.0.0",
-  "description": "在 X 的图片或视频上右键，直接下载原图与最高画质视频",
+  "description": "A browser extension that lets you right-click to download images and videos from X",
   "permissions": ["downloads"],
   "host_permissions": ["https://cdn.syndication.twimg.com/*"],
   "background": { "service_worker": "background.js" },

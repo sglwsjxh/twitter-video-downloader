@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
 import type { MediaTarget, StatusRef } from '../types';
 
 function classifyVideo(video: Element): MediaTarget | null {

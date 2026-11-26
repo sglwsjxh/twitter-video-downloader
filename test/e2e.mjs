@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only 本文件属于 x-media-downloader，遵循 AGPL-3.0 协议
 import { chromium } from 'playwright';
 import { readFileSync, existsSync, rmSync } from 'node:fs';
 
